@@ -1,0 +1,23 @@
+{
+  "engine": {
+    "impl"    : "warp",
+    "sim_dt"  : 0.005,
+    "ctrl_dt" : 0.02
+  },
+  "ppo": {
+    "num_iterations"   : 2000,
+    "episode_length"   : 1000,
+    "unroll_length"    : 20,
+    "num_minibatches"  : 8,
+    "num_epochs"       : 8,
+    "discount"         : 0.99,
+    "learning_rate"    : 0.0003,
+    "entropy_cost"     : 0.005,
+    "max_grad_norm"    : 1.0,
+    "clipping_epsilon" : 0.2,
+    "actor_layers"     : [32,32,32,32],
+    "critic_layers"    : [256,256,256,256,256],
+    "num_envs"         : 4096,
+    "seed"             : 14
+  }
+}

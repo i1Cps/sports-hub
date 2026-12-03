@@ -1,6 +1,6 @@
 import os
 
-# Set the native XLA log threshold before loading JAX.
+# Set the native XLA log threshold before loading JAX
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
 import warp as wp

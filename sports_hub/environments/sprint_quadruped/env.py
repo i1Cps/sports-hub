@@ -1,148 +1,164 @@
-import jax
+from typing import Any, Dict, Optional, Union
+from mujoco_playground._src import mjx_env
+from mujoco_playground import locomotion
 from jax import numpy as jp
+import jax
 import mujoco
 from mujoco import mjx
-from brax.io import mjcf
-from brax.envs.base import State, PipelineEnv
-from typing import Tuple, Dict
+from ml_collections import config_dict
 
+def default_config() -> config_dict.ConfigDict:
+    return config_dict.create(
+        # Sim options are set from options.json
+        naconmax=40000,
+        njmax=200,
+        seed=0,
+    )
 
-# Environment to train the Quadruped agent to sprint
-class QuadrupedSprint(PipelineEnv):
-    def __init__(self, sys=None):
-        # Grab xml model of the scene and load into mujoco
-        scene_path = "sports_hub/environments/sprint_quadruped/model.xml"
-        mj_model = mujoco.MjModel.from_xml_path(scene_path)
+class SprintQuadruped(mjx_env.MjxEnv):
+    """ Environment to train the Quadruped to sprint"""
 
-        if not sys:
-            sys = mjcf.load_model(mj_model)
-        super().__init__(sys, n_frames=5, backend="mjx")
+    def __init__(
+        self,
+        config: config_dict.ConfigDict = default_config(),
+        config_overrides: Optional[Dict[str, Union[str, int, list[Any]]]] = None,
+    ):
 
-        # Meta data used for rendering
-        self.render_width = mj_model.vis.global_.offwidth
-        self.render_height = mj_model.vis.global_.offheight
+        super().__init__(config, config_overrides)
+        self._xml_path  = "sports_hub/environments/sprint_quadruped/model.xml"
+        self._mj_model  = mujoco.MjModel.from_xml_path(self._xml_path)
+        self._mj_model.opt.timestep = self.sim_dt
+        self._mjx_model = mjx.put_model(self._mj_model, impl=self._config.impl)
 
         # Environment constants
-        self._reset_noise_scale = 0.1
-        self._start_pose = mj_model.keyframe("init").qpos
-        self._finish_line_geom_index = mj_model.geom("finish_line").id
-        self._finish_line_pos = mj_model.geom_pos[self._finish_line_geom_index]
-        self._agent_site_index = mj_model.site("quadruped").id
+        self._reset_noise_scale    = 0.1
+        self._agent_healthy_angle = 0.8
+        self._agent_site_id       = self._mj_model.site("quadruped").id
+        self._start_pose          = self._mj_model.keyframe("init").qpos
 
         # Reward weights
-        self._agent_velocity_reward_weight = 1.50
-        self._agent_healthy_reward_weight = 1
-        self._agent_ctrl_cost_weight = -0.5
-        self._agent_healthy_torso_angle = 0.8
-
-        agent_qpos_idxs = []
-        agent_qvel_idxs = []
-
-        curr_qpos_idx = 0
-        curr_qvel_idx = 0
-
-        # Loop through each joint in the world model
-        for joint_id in range(mj_model.njnt):
-            joint_name = mj_model.joint(joint_id).name
-
-            # Check if joint is a root joint
-            if "root" in joint_name:
-                if "quadruped" in joint_name:
-                    agent_qpos_idxs.extend(range(curr_qpos_idx, curr_qpos_idx + 7))
-                    agent_qvel_idxs.extend(range(curr_qvel_idx, curr_qvel_idx + 6))
-
-                # Increment the index counters (7DOF, 3 positional, 4 rotational)
-                curr_qpos_idx += 7
-                curr_qvel_idx += 6
-
-            # Include only joints starting with the agent prefix
-            else:
-                if "quadruped" in joint_name:
-                    agent_qpos_idxs.append(curr_qpos_idx)
-                    agent_qvel_idxs.append(curr_qvel_idx)
-                curr_qpos_idx += 1
-                curr_qvel_idx += 1
-
-        # Convert the lists to JAX arrays
-        self._agent_qpos_idxs = jp.array(agent_qpos_idxs)
-        self._agent_qvel_idxs = jp.array(agent_qvel_idxs)
+        self._agent_velocity_reward_weight = 2.50
+        self._agent_healthy_reward_weight  = 1
+        self._agent_ctrl_cost_weight       = -0.5
+        self._agent_lane_cost_weight       = -3.0
 
     # Resets the environment to an initial state.
-    def reset(self, rng: jax.Array) -> State:
-        rng, rng1, rng2 = jax.random.split(rng, 3)
+    def reset(self, rng: jax.Array) -> mjx_env.State:
+        rng, qpos_key, qvel_key = jax.random.split(rng, 3)
+        low, high = -self._reset_noise_scale, self._reset_noise_scale
+        qpos = self._start_pose + jax.random.uniform(qpos_key, (self._mj_model.nq,), minval=low, maxval=high)
+        qvel = jax.random.uniform(qvel_key, (self._mj_model.nv,), minval=low, maxval=high)
 
-        # Create initial joint position and velocities with added noise
-        low, hi = -self._reset_noise_scale, self._reset_noise_scale
-        qpos = self._start_pose + jax.random.uniform(rng1, (self.sys.nq,), minval=low, maxval=hi)
-        qvel = jax.random.uniform(rng2, (self.sys.nv,), minval=low, maxval=hi)
+        # Restore the root quaternion to unit length after adding noise.
+        root_quat = qpos[3:7]
+        qpos = qpos.at[3:7].set(root_quat / jp.linalg.norm(root_quat))
 
-        # Initialise Brax pipeline
-        data = self.pipeline_init(qpos, qvel)
-
-        # Get observation
-        obs = self._get_obs(data)
-        reward, done, zero = jp.zeros(3)
-        metrics = {"velocity": zero}
-        return State(data, obs, reward, done, metrics)
-
-    # Runs one (timestep * n_frames) of the environment's dynamics.
-    def step(self, state: State, action: jp.ndarray) -> State:
-        data0 = state.pipeline_state
-        data = self.pipeline_step(data0, action)
-
-        reward, info = self._compute_reward(data0=data0, data=data, action=action)
-        done = self._compute_termination(data)
-        obs = self._get_obs(data)
-
-        state = state.replace(pipeline_state=data, obs=obs, reward=reward, done=done)
-        state.metrics.update(velocity=info["velocity"])
-        return state
-
-    def _compute_termination(self, data: mjx.Data) -> jax.Array:
-        # Get the angle of the quadrupeds torso, and make sure its within the angle limit
-        torso_angle = jp.ravel(data.site_xmat[self._agent_site_index])[8]
-        upright = torso_angle > self._agent_healthy_torso_angle
-
-        reset_condition = jp.logical_not(upright)
-        return jp.where(reset_condition, 1.0, 0.0)
-
-    def _compute_reward(self, data0: mjx.Data, data: mjx.Data, action) ->Tuple[jp.ndarray, Dict]:
-        # Calculate velocity using change in position over time, then take the x-axis component
-        velocity = (data.site_xpos[self._agent_site_index] - data0.site_xpos[self._agent_site_index]) / self.dt
-        velocity_reward = velocity[0] * self._agent_velocity_reward_weight
-
-        # We add a control cost to encourage efficient actuator control
-        ctrl_cost = self._agent_ctrl_cost_weight * jp.sum(jp.square(action))
-
-        locomotion_reward = velocity_reward + ctrl_cost + self._agent_healthy_reward_weight
-
-        info = {"velocity": velocity[0]}
-
-        return locomotion_reward, info
-
-    def _get_obs(self, data: mjx.Data) -> jp.ndarray:
-        # Joint positions (Excluding the global x and y)
-        # Joint velocities
-
-        return jp.concatenate(
-            [
-                data.qpos[self._agent_qpos_idxs][2:], # 13
-                data.qvel[self._agent_qvel_idxs],     # 14
-            ]
+        data = mjx_env.make_data(
+            self.mj_model,
+            qpos     = qpos,
+            qvel     = qvel,
+            impl     = self.mjx_model.impl.value,
+            njmax    = self._config.njmax,
+            naconmax = self._config.naconmax,
         )
+        data = mjx.forward(self.mjx_model, data)
 
-class QuadrupedSprint_Eval(QuadrupedSprint):
-    def __init__(self):
-        super().__init__()
+        reward, done, zero = jp.zeros(3)
+        obs     = self._calculate_obs(data)
+        info    = {"rng": rng}
+        metrics = {
+            "rewards": {
+                "velocity_reward" : zero,
+                "alive_reward"    : zero,
+                "ctrl_cost"       : zero,
+                "lane_cost"       : zero,
+            },
+            "step_metrics": {"forward_velocity": zero},
+        }
+        return mjx_env.State(data, obs, reward, done, metrics, info)
 
-    def _compute_termination(self, data: mjx.Data):
-        # Get the angle of the quadrupeds torso, and make sure its within the angle limit
-        torso_angle = jp.ravel(data.site_xmat[self._agent_site_index])[8]
-        upright = torso_angle > 0.3
-        completed_race = data.site_xpos[self._agent_site_index][0] > self._finish_line_pos[0] + 1
+    def step(self, state: mjx_env.State, action: jax.Array) -> mjx_env.State:
+        ctrl_range = self._mj_model.actuator_ctrlrange
+        controls   = action * jp.where(action >= 0.0, ctrl_range[:, 1], -ctrl_range[:, 0])
+        data = mjx_env.step(self.mjx_model, state.data, controls, self.n_substeps)
+        obs  = self._calculate_obs(data)
+        done = self._calculate_done(data)
+        forward_velocity = mjx_env.get_sensor_data(self._mj_model, data, "global_linear_velocity")[0]
+        reward, rewards  = self._calculate_reward(data, action, forward_velocity)
+        metrics = {
+            "rewards": rewards,
+            "step_metrics": {"forward_velocity": forward_velocity},
+        }
+        return mjx_env.State(data, obs, reward, done, metrics, state.info)
 
-        cond1 = jp.logical_not(upright)
-        cond2 = completed_race
-        reset_condition = jp.logical_or(cond1,cond2)
+    def _calculate_done(self, data: mjx.Data) -> jax.Array:
+        # Terminate if the angle of the quadruped is too far relative to the z-axis
+        torso_angle     = jp.ravel(data.site_xmat[self._agent_site_id])[8]
+        healthy         = torso_angle > self._agent_healthy_angle
+        reset_condition = jp.logical_not(healthy)
         return jp.where(reset_condition, 1.0, 0.0)
+
+    def _calculate_reward(self, data: mjx.Data, action, forward_velocity) -> tuple[jax.Array, dict]:
+        velocity_reward  = forward_velocity * self._agent_velocity_reward_weight
+        ctrl_cost        = self._agent_ctrl_cost_weight * jp.sum(jp.square(action))
+        alive_reward     = self._agent_healthy_reward_weight
+        lane_offset      = data.site_xpos[self._agent_site_id, 1]
+        lane_cost        = self._agent_lane_cost_weight * (lane_offset / 1.0) ** 4
+        total_reward     = (velocity_reward + ctrl_cost + alive_reward + lane_cost) * self.dt
+        rewards = {
+            "velocity_reward" : velocity_reward * self.dt,
+            "alive_reward"    : alive_reward * self.dt,
+            "ctrl_cost"       : ctrl_cost * self.dt,
+            "lane_cost"       : lane_cost * self.dt,
+        }
+        return total_reward, rewards
+
+    def _calculate_obs(self, data: mjx.Data) -> dict[str, jp.ndarray]:
+        local_linear_vel  = mjx_env.get_sensor_data(self._mj_model, data, "local_linear_velocity")
+        base_angular_vel  = mjx_env.get_sensor_data(self._mj_model, data, "local_angular_velocity")
+        projected_gravity = -mjx_env.get_sensor_data(self._mj_model, data, "world_up_local")
+        joint_positions   = data.qpos[7:]
+        joint_velocities  = data.qvel[6:]
+        lane_offset       = data.site_xpos[self._agent_site_id, 1]
+        lane_position     = jp.clip(lane_offset, -1.0, 1.0)
+
+        actor_obs = jp.concatenate([
+            local_linear_vel,          # 3
+            base_angular_vel,          # 3
+            projected_gravity,         # 3
+            joint_positions,           # 16
+            joint_velocities,          # 16
+            jp.array([lane_position]), # 1
+        ])
+
+        critic_obs = actor_obs
+        return {
+            "actor"  : actor_obs,
+            "critic" : critic_obs,
+        }
+
+    @property
+    def observation_size(self) -> mjx_env.ObservationSize:
+        return {
+            "actor"  : 42,
+            "critic" : 42,
+        }
+
+    @property
+    def xml_path(self) -> str:
+        return self._xml_path
+
+    @property
+    def action_size(self) -> int:
+        return self._mjx_model.nu
+
+    @property
+    def mj_model(self) -> mujoco.MjModel:
+        return self._mj_model
+
+    @property
+    def mjx_model(self) -> mjx.Model:
+        return self._mjx_model
+
+locomotion.register_environment('sprint_quadruped', SprintQuadruped, default_config)
 
