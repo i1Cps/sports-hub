@@ -1,0 +1,529 @@
+<mujoco model="hurdles humanoid">
+  <option iterations="20" ls_iterations="40" solver="Newton" integrator="implicitfast">
+      <flag eulerdamp="disable"/>
+  </option>
+
+  <statistic center="0 0 0.1" extent="10.0" meansize="0.04"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba force="1 0 0 1" haze="0.71 0.71 0.71 1" fog="0.75 0.75 0.75 1" rangefinder="1 1 0.1 0.11"/>
+    <global azimuth="135" elevation="-25" offwidth="1920" offheight="1080"/>
+    <map force="0.005"/>
+    <scale forcewidth="0.25" contactwidth="0.4" contactheight="0.15" framelength="5.0" framewidth="0.3"/>
+    <quality shadowsize="8192"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.71 0.71 0.71" rgb2="0.71 0.71 0.71" width="800" height="800"/>
+    <texture name="grey_squares" builtin="checker" height="800" width="800" rgb1="0.71 0.71 0.71" rgb2="0.71 0.71 0.71" type="2d" mark="edge" markrgb="1 1 1"/>
+    <texture name="blue_white_gradient" type="2d" builtin="gradient" width="256" height="256" rgb1="0.0 0.6 0.6" rgb2="1.0 1.0 1.0" random="0.12"/>      
+    <texture name="black_white_checkers" type="2d" builtin="checker" width="512" height="512" rgb1="0 0 0" rgb2="1 1 1"/>
+
+    <texture name="body" type="cube" builtin="flat" mark="cross" width="128" height="128" rgb1="0.04 0.47 0.51" rgb2="0.04 0.47 0.51" markrgb="0.30 0.75 0.77" />
+    <material name="body" texture="body" texuniform="true" rgba="1 1 1 1" />
+    <material name="floor" reflectance="0" texrepeat="1 1" texuniform="true" texture="grey_squares"/>
+    <material name="hurdle" texture="blue_white_gradient" texuniform="true" specular="0.3" shininess="0.6"/>
+    <material name="hurdle_feet" rgba="1 1 1 0.51" texuniform="true" specular="0.3" shininess="0.6"/>
+    <material name="finish_line" texture="black_white_checkers" texrepeat="2 10"/>
+  </asset>
+
+  <default>
+    <default class="hurdle">
+      <geom material="hurdle"/>
+    </default>
+    <default class="visual">
+      <geom group="2" density="0" contype="0" conaffinity="0"/>
+    </default>
+    <motor ctrlrange="-1 1" ctrllimited="true" />
+    <default class="body">
+      <!-- geoms -->
+      <geom type="capsule" condim="1" friction=".7" solimp=".9 .99 .003" solref=".015 1" material="body" group="1" />
+      <default class="thigh">
+        <geom size=".06" />
+      </default>
+      <default class="shin">
+        <geom fromto="0 0 0 0 0 -.3" size=".049" />
+      </default>
+      <default class="foot">
+        <geom size=".027" />
+        <default class="foot1">
+          <geom fromto="-.07 -.01 0 .14 -.03 0" />
+        </default>
+        <default class="foot2">
+          <geom fromto="-.07 .01 0 .14  .03 0" />
+        </default>
+      </default>
+      <default class="arm_upper">
+        <geom size=".04" />
+      </default>
+      <default class="arm_lower">
+        <geom size=".031" />
+      </default>
+      <default class="hand">
+        <geom type="sphere" size=".04" />
+      </default>
+      <!-- joints -->
+      <joint type="hinge" damping=".2" stiffness="1" armature=".01" limited="true" solimplimit="0 .99 .01" />
+      <default class="joint_big">
+        <joint damping="5" stiffness="10" />
+        <default class="hip_x">
+          <joint range="-30 10" />
+        </default>
+        <default class="hip_z">
+          <joint range="-60 35" />
+        </default>
+        <default class="hip_y">
+          <joint axis="0 1 0" range="-150 20" />
+        </default>
+        <default class="joint_big_stiff">
+          <joint stiffness="20" />
+        </default>
+      </default>
+      <default class="knee">
+        <joint pos="0 0 .02" axis="0 -1 0" range="-160 2" />
+      </default>
+      <default class="ankle">
+        <joint range="-50 50" />
+        <default class="ankle_y">
+          <joint pos="0 0 .08" axis="0 1 0" stiffness="6" />
+        </default>
+        <default class="ankle_x">
+          <joint pos="0 0 .04" stiffness="3" />
+        </default>
+      </default>
+      <default class="shoulder">
+        <joint range="-85 60" />
+      </default>
+      <default class="elbow">
+        <joint range="-100 50" stiffness="0" />
+      </default>
+    </default>
+  </default>
+
+  <worldbody>
+    <!-- Building out the track -->
+    <geom name="floor"         type="box" friction="1 0.1 0.1" pos="61 0 -0.1" size="64 5 0.1"   rgba="0.3 0.3 0.3 1" material="floor"/>
+    <geom name="floor_bottom"  type="plane" class="visual" pos="0 0 -10"       size="0 0 0.01" material="floor"/>
+    <geom name="finish_line"   type="box"   class="visual" pos="60 0 0.01"     size="1 5 0.01" material="finish_line"/>
+    <geom name="back_railing"  type="box"   class="visual" pos="-3.0 0.0 0.2"  size="0.05 5.15 0.06" rgba="0.9 0.3 0.3 0.31"/>
+    <geom name="side_railing1" type="box"   class="visual" pos="61 5.1 0.2"    size="64. 0.05 0.06"  rgba="0.9 0.3 0.3 0.31"/>
+    <geom name="side_railing2" type="box"   class="visual" pos="61 -5.1 0.2"   size="64. 0.05 0.06"  rgba="0.9 0.3 0.3 0.31"/>
+    <geom name="front_railing" type="box"   class="visual" pos="125.0 0.0 0.2" size="0.05 5.15 0.06" rgba="0.9 0.3 0.3 0.31"/>
+
+    <!-- Humanoid --> 
+    <body name="humanoid" pos="0 0 1.362" childclass="body">
+      <site name="imu" size="0.01" pos="0 0 0" />
+      <site name="humanoid" size="0.01" pos="-0 0 -0" />
+      <camera name="default" mode="trackcom" pos="3.659 -8.426 1.448" xyaxes="0.932 0.363 0.000 -0.075 0.193 0.978" />
+      <light pos="0 0 2" mode="trackcom" />
+      <freejoint name="humanoid_root" />
+      <geom name="humanoid_torso" fromto="0 -.07 0 0 .07 0" size=".07" />
+      <geom name="humanoid_waist_upper" fromto="-.01 -.06 -.12 -.01 .06 -.12" size=".06" />
+      <body name="humanoid_head" pos="0 0 .19">
+        <geom name="humanoid_head" type="sphere" size=".09" />
+        <site name="humanoid_ray_00" fromto=".23 -.02  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_01" fromto=".23 -.01  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_02" fromto=".23   0   -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_03" fromto=".23  .01  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_04" fromto=".23  .02  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+
+        <site name="humanoid_ray_05" fromto=".22 -.02  -.03  .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_06" fromto=".22 -.01  -.03  .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_07" fromto=".22   0   -.03  .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_08" fromto=".22  .01  -.03  .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_09" fromto=".22  .02  -.03  .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+
+        <site name="humanoid_ray_10" fromto=".21 -.02  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_11" fromto=".21 -.01  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_12" fromto=".21   0   -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_13" fromto=".21  .01  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_14" fromto=".21  .02  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+
+        <site name="humanoid_ray_15" fromto=".2 -.02  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_16" fromto=".2 -.01  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_17" fromto=".2   0   -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_18" fromto=".2  .01  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_19" fromto=".2  .02  -.03 .17 0 .0" type="capsule" size=".002 .1" group="4"/>
+
+        <site name="humanoid_ray_20" fromto=".19 -.02  -.03 .17  0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_21" fromto=".19 -.01  -.03 .17  0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_22" fromto=".19   0   -.03 .17  0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_23" fromto=".19  .01  -.03 .17  0 .0" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_24" fromto=".19  .02  -.03 .17  0 .0" type="capsule" size=".002 .1" group="4"/>
+
+        <site name="humanoid_ray_25" fromto=".18 -.02  -.03 .17  0 .00" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_26" fromto=".18 -.01  -.03 .17  0 .00" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_27" fromto=".18   0   -.03 .17  0 .00" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_28" fromto=".18  .01  -.03 .17  0 .00" type="capsule" size=".002 .1" group="4"/>
+        <site name="humanoid_ray_29" fromto=".18  .02  -.03 .17  0 .00" type="capsule" size=".002 .1" group="4"/>
+      </body>
+      <body name="humanoid_waist_lower" pos="-.01 0 -.26">
+        <geom name="humanoid_waist_lower" fromto="0 -.06 0 0 .06 0" size=".06" />
+        <joint name="humanoid_abdomen_z" pos="0 0 .065" axis="0 0 1" range="-45 45" class="joint_big_stiff" />
+        <joint name="humanoid_abdomen_y" pos="0 0 .065" axis="0 1 0" range="-75 30" class="joint_big" />
+        <body name="humanoid_pelvis" pos="0 0 -.165">
+          <joint name="humanoid_abdomen_x" pos="0 0 .1" axis="1 0 0" range="-35 35" class="joint_big" />
+          <geom name="humanoid_butt" fromto="-.02 -.07 0 -.02 .07 0" size=".09" />
+          <body name="humanoid_thigh_right" pos="0 -.1 -.04">
+            <joint name="humanoid_hip_x_right" axis="1 0 0" class="hip_x" />
+            <joint name="humanoid_hip_z_right" axis="0 0 1" class="hip_z" />
+            <joint name="humanoid_hip_y_right" class="hip_y" />
+            <geom name="humanoid_thigh_right" fromto="0 0 0 0 .01 -.34" class="thigh" />
+            <body name="humanoid_shin_right" pos="0 .01 -.4">
+              <joint name="humanoid_knee_right" class="knee" />
+              <geom name="humanoid_shin_right" class="shin" />
+              <body name="humanoid_foot_right" pos="0 0 -.39">
+                <joint name="humanoid_ankle_y_right" class="ankle_y" />
+                <joint name="humanoid_ankle_x_right" class="ankle_x" axis="1 0 .5" />
+                <geom name="humanoid_foot1_right" class="foot1" />
+                <geom name="humanoid_foot2_right" class="foot2" />
+              </body>
+            </body>
+          </body>
+          <body name="humanoid_thigh_left" pos="0 .1 -.04">
+            <joint name="humanoid_hip_x_left" axis="-1 0 0" class="hip_x" />
+            <joint name="humanoid_hip_z_left" axis="0 0 -1" class="hip_z" />
+            <joint name="humanoid_hip_y_left" class="hip_y" />
+            <geom name="humanoid_thigh_left" fromto="0 0 0 0 -.01 -.34" class="thigh" />
+            <body name="humanoid_shin_left" pos="0 -.01 -.4">
+              <joint name="humanoid_knee_left" class="knee" />
+              <geom name="humanoid_shin_left" fromto="0 0 0 0 0 -.3" class="shin" />
+              <body name="humanoid_foot_left" pos="0 0 -.39">
+                <joint name="humanoid_ankle_y_left" class="ankle_y" />
+                <joint name="humanoid_ankle_x_left" class="ankle_x" axis="-1 0 -.5" />
+                <geom name="humanoid_foot1_left" class="foot1" />
+                <geom name="humanoid_foot2_left" class="foot2" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="humanoid_upper_arm_right" pos="0 -.17 .06">
+        <joint name="humanoid_shoulder1_right" axis="2 1 1" class="shoulder" />
+        <joint name="humanoid_shoulder2_right" axis="0 -1 1" class="shoulder" />
+        <geom name="humanoid_upper_arm_right" fromto="0 0 0 .16 -.16 -.16" class="arm_upper" />
+        <body name="humanoid_lower_arm_right" pos=".18 -.18 -.18">
+          <joint name="humanoid_elbow_right" axis="0 -1 1" class="elbow" />
+          <geom name="humanoid_lower_arm_right" fromto=".01 .01 .01 .17 .17 .17" class="arm_lower" />
+          <body name="humanoid_hand_right" pos=".18 .18 .18">
+            <geom name="humanoid_hand_right" zaxis="1 1 1" class="hand" />
+          </body>
+        </body>
+      </body>
+      <body name="humanoid_upper_arm_left" pos="0 .17 .06">
+        <joint name="humanoid_shoulder1_left" axis="-2 1 -1" class="shoulder" />
+        <joint name="humanoid_shoulder2_left" axis="0 -1 -1" class="shoulder" />
+        <geom name="humanoid_upper_arm_left" fromto="0 0 0 .16 .16 -.16" class="arm_upper" />
+        <body name="humanoid_lower_arm_left" pos=".18 .18 -.18">
+          <joint name="humanoid_elbow_left" axis="0 -1 -1" class="elbow" />
+          <geom name="humanoid_lower_arm_left" fromto=".01 -.01 .01 .17 -.17 .17" class="arm_lower" />
+          <body name="humanoid_hand_left" pos=".18 -.18 .18">
+            <geom name="humanoid_hand_left" zaxis="1 -1 1" class="hand" />
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <body name="hurdle_feet" childclass="visual" pos="0 0 0">
+      <!-- Hurdle row 1 -->
+      <body name="starting_hurdle_1_0" pos="7 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_1" pos="7 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_-1" pos="7 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_2" pos="7 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_-2" pos="7 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_3" pos="7 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_-3" pos="7 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_4" pos="7 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_1_-4" pos="7 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+
+      <!-- Hurdle row 2 -->
+      <body name="starting_hurdle_2_0" pos="14 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_1" pos="14 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_-1" pos="14 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_2" pos="14 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_-2" pos="14 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_3" pos="14 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_-3" pos="14 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_4" pos="14 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_2_-4" pos="14 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+
+      <!-- Hurdle row 3 -->
+      <body name="starting_hurdle_3_0" pos="21 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_1" pos="21 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_-1" pos="21 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_2" pos="21 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_-2" pos="21 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_3" pos="21 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_-3" pos="21 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_4" pos="21 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_3_-4" pos="21 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+
+      <!-- Hurdle row 4 -->
+      <body name="starting_hurdle_4_0" pos="28 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_1" pos="28 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_-1" pos="28 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_2" pos="28 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_-2" pos="28 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_3" pos="28 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_-3" pos="28 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_4" pos="28 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_4_-4" pos="28 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+
+      <!-- Hurdle row 5 -->
+      <body name="starting_hurdle_5_0" pos="35 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_1" pos="35 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_-1" pos="35 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_2" pos="35 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_-2" pos="35 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_3" pos="35 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_-3" pos="35 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_4" pos="35 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_5_-4" pos="35 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+
+      <!-- Hurdle row 6 -->
+      <body name="starting_hurdle_6_0" pos="42 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_1" pos="42 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_-1" pos="42 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_2" pos="42 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_-2" pos="42 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_3" pos="42 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_-3" pos="42 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_4" pos="42 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_6_-4" pos="42 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+
+      <!-- Hurdle row 7 -->
+      <body name="starting_hurdle_7_0" pos="49 0 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_1" pos="49 1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_-1" pos="49 -1 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_2" pos="49 2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_-2" pos="49 -2 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_3" pos="49 3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_-3" pos="49 -3 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_4" pos="49 4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+      <body name="starting_hurdle_7_-4" pos="49 -4 0">
+        <geom type="box" pos="-0.1 -0.47 0.01" size="0.15 0.01 0.01"/>
+      </body>
+    </body>
+
+    <!-- Collisions for each row of Hurdles -->
+    <body name="hurdles" pos="0 0 0" childclass="hurdle">
+      <geom type="box" name="hurdle1_collision" pos="7 0 0.2875" size="0.03 5 0.2875"/>
+      <geom type="box" name="hurdle2_collision" pos="14 0 0.2875" size="0.03 5 0.2875"/>
+      <geom type="box" name="hurdle3_collision" pos="21 0 0.2875" size="0.03 5 0.2875"/>
+      <geom type="box" name="hurdle4_collision" pos="28 0 0.2875" size="0.03 5 0.2875"/>
+      <geom type="box" name="hurdle5_collision" pos="35 0 0.2875" size="0.03 5 0.2875"/>
+      <geom type="box" name="hurdle6_collision" pos="42 0 0.2875" size="0.03 5 0.2875"/>
+      <geom type="box" name="hurdle7_collision" pos="49 0 0.2875" size="0.03 5 0.2875"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="humanoid_waist_lower" body2="humanoid_thigh_right" />
+    <exclude body1="humanoid_waist_lower" body2="humanoid_thigh_left" />
+  </contact>
+
+  <tendon>
+    <fixed name="hamstring_right" limited="true" range="-0.3 2">
+      <joint joint="humanoid_hip_y_right" coef=".5" />
+      <joint joint="humanoid_knee_right" coef="-.5" />
+    </fixed>
+    <fixed name="hamstring_left" limited="true" range="-0.3 2">
+      <joint joint="humanoid_hip_y_left" coef=".5" />
+      <joint joint="humanoid_knee_left" coef="-.5" />
+    </fixed>
+  </tendon>
+
+  <actuator>
+    <motor name="abdomen_z" gear="40" joint="humanoid_abdomen_z" />
+    <motor name="abdomen_y" gear="40" joint="humanoid_abdomen_y" />
+    <motor name="abdomen_x" gear="40" joint="humanoid_abdomen_x" />
+    <motor name="hip_x_right" gear="40" joint="humanoid_hip_x_right" />
+    <motor name="hip_z_right" gear="40" joint="humanoid_hip_z_right" />
+    <motor name="hip_y_right" gear="120" joint="humanoid_hip_y_right" />
+    <motor name="knee_right" gear="80" joint="humanoid_knee_right" />
+    <motor name="ankle_y_right" gear="20" joint="humanoid_ankle_y_right" />
+    <motor name="ankle_x_right" gear="20" joint="humanoid_ankle_x_right" />
+    <motor name="hip_x_left" gear="40" joint="humanoid_hip_x_left" />
+    <motor name="hip_z_left" gear="40" joint="humanoid_hip_z_left" />
+    <motor name="hip_y_left" gear="120" joint="humanoid_hip_y_left" />
+    <motor name="knee_left" gear="80" joint="humanoid_knee_left" />
+    <motor name="ankle_y_left" gear="20" joint="humanoid_ankle_y_left" />
+    <motor name="ankle_x_left" gear="20" joint="humanoid_ankle_x_left" />
+    <motor name="shoulder1_right" gear="20" joint="humanoid_shoulder1_right" />
+    <motor name="shoulder2_right" gear="20" joint="humanoid_shoulder2_right" />
+    <motor name="elbow_right" gear="40" joint="humanoid_elbow_right" />
+    <motor name="shoulder1_left" gear="20" joint="humanoid_shoulder1_left" />
+    <motor name="shoulder2_left" gear="20" joint="humanoid_shoulder2_left" />
+    <motor name="elbow_left" gear="40" joint="humanoid_elbow_left" />
+  </actuator>
+
+  <sensor>
+    <rangefinder name="humanoid_ray_00" site="humanoid_ray_00"/>
+    <rangefinder name="humanoid_ray_01" site="humanoid_ray_01"/>
+    <rangefinder name="humanoid_ray_02" site="humanoid_ray_02"/>
+    <rangefinder name="humanoid_ray_03" site="humanoid_ray_03"/>
+    <rangefinder name="humanoid_ray_04" site="humanoid_ray_04"/>
+
+    <rangefinder name="humanoid_ray_05" site="humanoid_ray_05"/>
+    <rangefinder name="humanoid_ray_06" site="humanoid_ray_06"/>
+    <rangefinder name="humanoid_ray_07" site="humanoid_ray_07"/>
+    <rangefinder name="humanoid_ray_08" site="humanoid_ray_08"/>
+    <rangefinder name="humanoid_ray_09" site="humanoid_ray_09"/>
+
+    <rangefinder name="humanoid_ray_10" site="humanoid_ray_10"/>
+    <rangefinder name="humanoid_ray_11" site="humanoid_ray_11"/>
+    <rangefinder name="humanoid_ray_12" site="humanoid_ray_12"/>
+    <rangefinder name="humanoid_ray_13" site="humanoid_ray_13"/>
+    <rangefinder name="humanoid_ray_14" site="humanoid_ray_14"/>
+
+    <rangefinder name="humanoid_ray_15" site="humanoid_ray_15"/>
+    <rangefinder name="humanoid_ray_16" site="humanoid_ray_16"/>
+    <rangefinder name="humanoid_ray_17" site="humanoid_ray_17"/>
+    <rangefinder name="humanoid_ray_18" site="humanoid_ray_18"/>
+    <rangefinder name="humanoid_ray_19" site="humanoid_ray_19"/>
+
+    <rangefinder name="humanoid_ray_20" site="humanoid_ray_20"/>
+    <rangefinder name="humanoid_ray_21" site="humanoid_ray_21"/>
+    <rangefinder name="humanoid_ray_22" site="humanoid_ray_22"/>
+    <rangefinder name="humanoid_ray_23" site="humanoid_ray_23"/>
+    <rangefinder name="humanoid_ray_24" site="humanoid_ray_24"/>
+
+    <rangefinder name="humanoid_ray_25" site="humanoid_ray_25"/>
+    <rangefinder name="humanoid_ray_26" site="humanoid_ray_26"/>
+    <rangefinder name="humanoid_ray_27" site="humanoid_ray_27"/>
+    <rangefinder name="humanoid_ray_28" site="humanoid_ray_28"/>
+    <rangefinder name="humanoid_ray_29" site="humanoid_ray_29"/>
+
+    <contact name="humanoid_hurdle_contact" subtree1="humanoid" subtree2="hurdles" data="found" reduce="none" num="1"/>
+    <framelinvel objtype="body" objname="humanoid" name="global_linear_velocity"/>
+    <gyro name="local_angular_velocity" site="imu"/>
+    <framezaxis name="world_up_local" objtype="xbody" objname="world" reftype="site" refname="imu"/>
+  </sensor>
+</mujoco>
+
+
