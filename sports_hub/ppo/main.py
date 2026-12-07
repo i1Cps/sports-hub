@@ -52,6 +52,7 @@ def train(
     # Initialise environments
     env_keys   = jax.random.split(env_key, num_envs) 
     env_states = reset_fn(env_keys)
+    task_metrics_key = "task_metrics" if "task_metrics" in env_states.metrics else "step_metrics"
 
     env_action_dim      = environment.action_size
     env_observation_dim = environment.observation_size
@@ -139,8 +140,8 @@ def train(
             length = unroll_length,
         )
         reward_terms = rollout_metrics["rewards"]
-        mean_step_metrics = jax.tree.map(jp.mean, rollout_metrics["step_metrics"])
-        return next_states, transitions, key, reward_terms, episode_steps, mean_step_metrics
+        mean_task_metrics = jax.tree.map(jp.mean, rollout_metrics[task_metrics_key])
+        return next_states, transitions, key, reward_terms, episode_steps, mean_task_metrics
 
     update_key, rollout_key = jax.random.split(master_key)
 
@@ -162,7 +163,7 @@ def train(
         # Call rollout function which will step the environment and collect trajectories
         (
             next_env_states, transitions, rollout_key, reward_terms,
-            episode_steps, mean_step_metrics,
+            episode_steps, mean_task_metrics,
         ) = rollout(env_states, train_state, rollout_key)
 
         # Calculate critic values here, so they act as a baseline for GAE
@@ -213,7 +214,7 @@ def train(
 
         jax.block_until_ready(train_state)
 
-        mean_step_metrics = jax.device_get(mean_step_metrics)
+        mean_task_metrics = jax.device_get(mean_task_metrics)
         iteration_seconds = time.perf_counter() - iteration_start
         rollout_steps     = transitions.rewards.size
         total_steps      += rollout_steps
@@ -228,7 +229,7 @@ def train(
                 **format_episode_metrics(episode_means),
                 **{
                     f"Mean {name.replace('_', ' ')}": f"{value:.4f}"
-                    for name, value in mean_step_metrics.items()
+                    for name, value in mean_task_metrics.items()
                 },
                 "Total steps"      : str(total_steps),
                 "SPS"              : f"{steps_per_second:,.0f}",
@@ -240,7 +241,7 @@ def train(
         if log_metrics is not None:
             log_metrics({
                 **{f"episode/{name}": value for name, value in episode_means.items() if value is not None},
-                **{f"rollout/{name}": float(value) for name, value in mean_step_metrics.items()},
+                **{f"rollout/{name}": float(value) for name, value in mean_task_metrics.items()},
                 "total_steps": total_steps,
                 "sps": steps_per_second,
                 "iteration_seconds": iteration_seconds,

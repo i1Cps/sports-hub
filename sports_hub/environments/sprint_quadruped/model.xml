@@ -121,14 +121,14 @@
       <geom name="torso" type="ellipsoid" size=".3 .27 .2" density="1000"/>
 
       <body name="hip_front_left" pos=".2 .2 0" euler="0 0 45" childclass="hip">
-        <joint name="yaw_front_left" class="yaw"/>
-        <joint name="pitch_front_left" class="pitch"/>
+        <joint name="quadruped_yaw_front_left" class="yaw"/>
+        <joint name="quadruped_pitch_front_left" class="pitch"/>
         <geom name="thigh_front_left"/>
         <body name="knee_front_left" pos=".3 0 .11" childclass="knee">
-          <joint name="knee_front_left"/>
+          <joint name="quadruped_knee_front_left"/>
           <geom name="shin_front_left"/>
           <body name="ankle_front_left" pos=".25 0 -.25" childclass="ankle">
-            <joint name="ankle_front_left"/>
+            <joint name="quadruped_ankle_front_left"/>
             <geom name="foot_front_left"/>
             <body name="toe_front_left" pos="0 0 -.3" childclass="toe">
               <geom name="toe_front_left"/>
@@ -138,14 +138,14 @@
       </body>
 
       <body name="hip_front_right" pos=".2 -.2 0" euler="0 0 -45" childclass="hip">
-        <joint name="yaw_front_right" class="yaw"/>
-        <joint name="pitch_front_right" class="pitch"/>
+        <joint name="quadruped_yaw_front_right" class="yaw"/>
+        <joint name="quadruped_pitch_front_right" class="pitch"/>
         <geom name="thigh_front_right"/>
         <body name="knee_front_right" pos=".3 0 .11" childclass="knee">
-          <joint name="knee_front_right"/>
+          <joint name="quadruped_knee_front_right"/>
           <geom name="shin_front_right"/>
           <body name="ankle_front_right" pos=".25 0 -.25" childclass="ankle">
-            <joint name="ankle_front_right"/>
+            <joint name="quadruped_ankle_front_right"/>
             <geom name="foot_front_right"/>
             <body name="toe_front_right" pos="0 0 -.3" childclass="toe">
               <geom name="toe_front_right"/>
@@ -155,14 +155,14 @@
       </body>
 
       <body name="hip_back_right" pos="-.2 -.2 0" euler="0 0 -135" childclass="hip">
-        <joint name="yaw_back_right" class="yaw"/>
-        <joint name="pitch_back_right" class="pitch"/>
+        <joint name="quadruped_yaw_back_right" class="yaw"/>
+        <joint name="quadruped_pitch_back_right" class="pitch"/>
         <geom name="thigh_back_right"/>
         <body name="knee_back_right" pos=".3 0 .11" childclass="knee">
-          <joint name="knee_back_right"/>
+          <joint name="quadruped_knee_back_right"/>
           <geom name="shin_back_right"/>
           <body name="ankle_back_right" pos=".25 0 -.25" childclass="ankle">
-            <joint name="ankle_back_right"/>
+            <joint name="quadruped_ankle_back_right"/>
             <geom name="foot_back_right"/>
             <body name="toe_back_right" pos="0 0 -.3" childclass="toe">
               <geom name="toe_back_right"/>
@@ -172,14 +172,14 @@
       </body>
 
       <body name="hip_back_left" pos="-.2 .2 0" euler="0 0 135" childclass="hip">
-        <joint name="yaw_back_left" class="yaw"/>
-        <joint name="pitch_back_left" class="pitch"/>
+        <joint name="quadruped_yaw_back_left" class="yaw"/>
+        <joint name="quadruped_pitch_back_left" class="pitch"/>
         <geom name="thigh_back_left"/>
         <body name="knee_back_left" pos=".3 0 .11" childclass="knee">
-          <joint name="knee_back_left"/>
+          <joint name="quadruped_knee_back_left"/>
           <geom name="shin_back_left"/>
           <body name="ankle_back_left" pos=".25 0 -.25" childclass="ankle">
-            <joint name="ankle_back_left"/>
+            <joint name="quadruped_ankle_back_left"/>
             <geom name="foot_back_left"/>
             <body name="toe_back_left" pos="0 0 -.3" childclass="toe">
               <geom name="toe_back_left"/>
@@ -199,64 +199,64 @@
 
   <tendon>
     <fixed name="coupling_front_left">
-      <joint joint="pitch_front_left"      coef=".333"/>
-      <joint joint="knee_front_left"       coef=".333"/>
-      <joint joint="ankle_front_left"      coef=".333"/>
+      <joint joint="quadruped_pitch_front_left"      coef=".333"/>
+      <joint joint="quadruped_knee_front_left"       coef=".333"/>
+      <joint joint="quadruped_ankle_front_left"      coef=".333"/>
     </fixed>
     <fixed name="coupling_front_right">
-      <joint joint="pitch_front_right"      coef=".333"/>
-      <joint joint="knee_front_right"       coef=".333"/>
-      <joint joint="ankle_front_right"      coef=".333"/>
+      <joint joint="quadruped_pitch_front_right"      coef=".333"/>
+      <joint joint="quadruped_knee_front_right"       coef=".333"/>
+      <joint joint="quadruped_ankle_front_right"      coef=".333"/>
     </fixed>
     <fixed name="coupling_back_right">
-      <joint joint="pitch_back_right"      coef=".333"/>
-      <joint joint="knee_back_right"       coef=".333"/>
-      <joint joint="ankle_back_right"      coef=".333"/>
+      <joint joint="quadruped_pitch_back_right"      coef=".333"/>
+      <joint joint="quadruped_knee_back_right"       coef=".333"/>
+      <joint joint="quadruped_ankle_back_right"      coef=".333"/>
     </fixed>
     <fixed name="coupling_back_left">
-      <joint joint="pitch_back_left"      coef=".333"/>
-      <joint joint="knee_back_left"       coef=".333"/>
-      <joint joint="ankle_back_left"      coef=".333"/>
+      <joint joint="quadruped_pitch_back_left"      coef=".333"/>
+      <joint joint="quadruped_knee_back_left"       coef=".333"/>
+      <joint joint="quadruped_ankle_back_left"      coef=".333"/>
     </fixed>
 
     <fixed name="extend_front_left">
-      <joint joint="pitch_front_left"      coef=".25"/>
-      <joint joint="knee_front_left"       coef="-.5"/>
-      <joint joint="ankle_front_left"      coef=".25"/>
+      <joint joint="quadruped_pitch_front_left"      coef=".25"/>
+      <joint joint="quadruped_knee_front_left"       coef="-.5"/>
+      <joint joint="quadruped_ankle_front_left"      coef=".25"/>
     </fixed>
     <fixed name="lift_front_left">
-      <joint joint="pitch_front_left"      coef=".5"/>
-      <joint joint="ankle_front_left"      coef="-.5"/>
+      <joint joint="quadruped_pitch_front_left"      coef=".5"/>
+      <joint joint="quadruped_ankle_front_left"      coef="-.5"/>
     </fixed>
 
     <fixed name="extend_front_right">
-      <joint joint="pitch_front_right"     coef=".25"/>
-      <joint joint="knee_front_right"      coef="-.5"/>
-      <joint joint="ankle_front_right"     coef=".25"/>
+      <joint joint="quadruped_pitch_front_right"     coef=".25"/>
+      <joint joint="quadruped_knee_front_right"      coef="-.5"/>
+      <joint joint="quadruped_ankle_front_right"     coef=".25"/>
     </fixed>
     <fixed name="lift_front_right">
-      <joint joint="pitch_front_right"     coef=".5"/>
-      <joint joint="ankle_front_right"     coef="-.5"/>
+      <joint joint="quadruped_pitch_front_right"     coef=".5"/>
+      <joint joint="quadruped_ankle_front_right"     coef="-.5"/>
     </fixed>
 
     <fixed name="extend_back_right">
-      <joint joint="pitch_back_right"     coef=".25"/>
-      <joint joint="knee_back_right"      coef="-.5"/>
-      <joint joint="ankle_back_right"     coef=".25"/>
+      <joint joint="quadruped_pitch_back_right"     coef=".25"/>
+      <joint joint="quadruped_knee_back_right"      coef="-.5"/>
+      <joint joint="quadruped_ankle_back_right"     coef=".25"/>
     </fixed>
     <fixed name="lift_back_right">
-      <joint joint="pitch_back_right"     coef=".5"/>
-      <joint joint="ankle_back_right"     coef="-.5"/>
+      <joint joint="quadruped_pitch_back_right"     coef=".5"/>
+      <joint joint="quadruped_ankle_back_right"     coef="-.5"/>
     </fixed>
 
     <fixed name="extend_back_left">
-      <joint joint="pitch_back_left"      coef=".25"/>
-      <joint joint="knee_back_left"       coef="-.5"/>
-      <joint joint="ankle_back_left"      coef=".25"/>
+      <joint joint="quadruped_pitch_back_left"      coef=".25"/>
+      <joint joint="quadruped_knee_back_left"       coef="-.5"/>
+      <joint joint="quadruped_ankle_back_left"      coef=".25"/>
     </fixed>
     <fixed name="lift_back_left">
-      <joint joint="pitch_back_left"     coef=".5"/>
-      <joint joint="ankle_back_left"     coef="-.5"/>
+      <joint joint="quadruped_pitch_back_left"     coef=".5"/>
+      <joint joint="quadruped_ankle_back_left"     coef="-.5"/>
     </fixed>
   </tendon>
 
@@ -268,16 +268,16 @@
   </equality>
 
   <actuator>
-    <general name="yaw_front_left" class="yaw_act" joint="yaw_front_left"/>
+    <general name="yaw_front_left" class="yaw_act" joint="quadruped_yaw_front_left"/>
     <general name="lift_front_left" class="lift_act" tendon="lift_front_left"/>
     <general name="extend_front_left" class="extend_act" tendon="extend_front_left"/>
-    <general name="yaw_front_right" class="yaw_act" joint="yaw_front_right"/>
+    <general name="yaw_front_right" class="yaw_act" joint="quadruped_yaw_front_right"/>
     <general name="lift_front_right" class="lift_act" tendon="lift_front_right"/>
     <general name="extend_front_right" class="extend_act" tendon="extend_front_right"/>
-    <general name="yaw_back_right" class="yaw_act" joint="yaw_back_right"/>
+    <general name="yaw_back_right" class="yaw_act" joint="quadruped_yaw_back_right"/>
     <general name="lift_back_right" class="lift_act" tendon="lift_back_right"/>
     <general name="extend_back_right" class="extend_act" tendon="extend_back_right"/>
-    <general name="yaw_back_left" class="yaw_act" joint="yaw_back_left"/>
+    <general name="yaw_back_left" class="yaw_act" joint="quadruped_yaw_back_left"/>
     <general name="lift_back_left" class="lift_act" tendon="lift_back_left"/>
     <general name="extend_back_left" class="extend_act" tendon="extend_back_left"/>
   </actuator>

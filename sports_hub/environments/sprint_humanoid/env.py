@@ -16,12 +16,12 @@ def default_config() -> config_dict.ConfigDict:
     )
 
 class SprintHumanoid(mjx_env.MjxEnv):
-    """ Environment to train the Humanoid to sprint"""
+    """ Environment to train the humanoid to sprint"""
 
     def __init__(
         self,
-        config: config_dict.ConfigDict = default_config(),
-        config_overrides: Optional[Dict[str, Union[str, int, list[Any]]]] = None,
+        config: config_dict.ConfigDict,
+        config_overrides = None
     ):
 
         super().__init__(config, config_overrides)
@@ -31,49 +31,27 @@ class SprintHumanoid(mjx_env.MjxEnv):
         self._mjx_model = mjx.put_model(self._mj_model, impl=self._config.impl)
 
         # Environment constants
-        self._reset_noise_scale    = 0.01
-        self._agent_healthy_height = 0.80
-        self._agent_site_index     = self._mj_model.site("humanoid").id
-        self._root_body_index      = self._mj_model.body("humanoid").id
-        self._start_pose           = jp.asarray(self._mj_model.qpos0)
+        self._reset_noise_scale     = 0.01
+        self._agent_healthy_height  = 0.80
+        self._agent_healthy_upright = 0.7
+        self._agent_site_id      = self._mj_model.site("humanoid").id
+        self._humanoid_site_id  = self._mj_model.site("humanoid").id
+        self._start_pose            = jp.asarray(self._mj_model.qpos0)
 
         # Reward weights
-        self._agent_velocity_reward_weight = 1.5
-        self._agent_healthy_reward_weight  = 1
-        self._agent_ctrl_cost_weight       = -0.01
-        self._agent_lane_cost_weight       = -5.00
+        self._velocity_reward_weight = 1.5
+        self._healthy_reward_weight  = 1
+        self._ctrl_cost_weight       = -0.01
+        self._lane_cost_weight       = -5.00
 
-        agent_qpos_ids = []
-        agent_qvel_ids = []
-
-        curr_qpos_idx = 0
-        curr_qvel_idx = 0
-
-        # Loop through each joint in the world model
+        humanoid_joint_names = []
         for joint_id in range(self._mj_model.njnt):
             joint_name = self._mj_model.joint(joint_id).name
+            if "humanoid" in joint_name and "root" not in joint_name:
+                humanoid_joint_names.append(joint_name)
 
-            # Check if joint is a root joint
-            if "root" in joint_name:
-                if "humanoid" in joint_name:
-                    agent_qpos_ids.extend(range(curr_qpos_idx, curr_qpos_idx + 7))
-                    agent_qvel_ids.extend(range(curr_qvel_idx, curr_qvel_idx + 6))
-
-                # Increment the index counters (7DOF, 3 positional, 4 rotational)
-                curr_qpos_idx += 7
-                curr_qvel_idx += 6
-
-            # Include only joints starting with the agent prefix
-            else:
-                if "humanoid" in joint_name:
-                    agent_qpos_ids.append(curr_qpos_idx)
-                    agent_qvel_ids.append(curr_qvel_idx)
-                curr_qpos_idx += 1
-                curr_qvel_idx += 1
-
-        # Convert the lists to JAX arrays
-        self._agent_qpos_ids = jp.array(agent_qpos_ids)
-        self._agent_qvel_ids = jp.array(agent_qvel_ids)
+        self._humanoid_joint_position_ids = mjx_env.get_qpos_ids(self._mj_model, humanoid_joint_names)
+        self._humanoid_joint_velocity_ids = mjx_env.get_qvel_ids(self._mj_model, humanoid_joint_names)
 
     # Resets the environment to an initial state.
     def reset(self, rng: jax.Array) -> mjx_env.State:
@@ -104,54 +82,65 @@ class SprintHumanoid(mjx_env.MjxEnv):
                 "ctrl_cost"       : zero,
                 "lane_cost"       : zero,
             },
-            "step_metrics": {"forward_velocity": zero},
+            "task_metrics": {
+                "forward_velocity": zero
+            },
         }
         return mjx_env.State(data, obs, reward, done, metrics, info)
 
 
     def step(self, state: mjx_env.State, action: jax.Array) -> mjx_env.State:
-        data     = mjx_env.step(self.mjx_model, state.data, action, self.n_substeps)
-        obs      = self._calculate_obs(data)
-        done     = self._calculate_done(data)
-        forward_velocity = mjx_env.get_sensor_data(self._mj_model, data, "global_linear_velocity")[0]
-        reward, rewards  = self._calculate_reward(data, action, forward_velocity)
-        metrics = {
-            "rewards": rewards,
-            "step_metrics": {"forward_velocity": forward_velocity},
-        }
+        data            = mjx_env.step(self.mjx_model, state.data, action, self.n_substeps)
+        obs             = self._calculate_obs(data)
+        done            = self._calculate_done(data)
+        reward, metrics = self._calculate_reward(data, action)
         return mjx_env.State(data, obs, reward, done, metrics, state.info)
 
     def _calculate_done(self, data: mjx.Data) -> jax.Array:
-        torso_height    = data.site_xpos[self._agent_site_index, 2]
-        root_up_z       = data.xmat[self._root_body_index].ravel()[8] # Root +Z projected onto world +Z
-        healthy         = torso_height > self._agent_healthy_height
-        upright         = root_up_z >= 0.7
-        reset_condition = jp.logical_not(healthy & upright)
+        torso_height    = data.site_xpos[self._agent_site_id, 2]
+        torso_up_z      = data.site_xmat[self._agent_site_id].ravel()[8]
+        healthy_height  = torso_height >= self._agent_healthy_height
+        healthy_upright = torso_up_z >= self._agent_healthy_upright
+        healthy         = jp.logical_and(healthy_height, healthy_upright)
+        reset_condition = jp.logical_not(healthy)
         return jp.where(reset_condition, 1.0, 0.0)
 
-    def _calculate_reward(self, data: mjx.Data, action, forward_velocity) -> tuple[jax.Array, dict]:
-        velocity_reward  = forward_velocity * self._agent_velocity_reward_weight
-        lane_offset      = data.site_xpos[self._agent_site_index, 1]
-        ctrl_cost        = self._agent_ctrl_cost_weight * jp.sum(jp.square(action))
-        alive_reward     = self._agent_healthy_reward_weight
-        lane_cost        = self._agent_lane_cost_weight * (lane_offset / 0.5) ** 4
+    def _calculate_reward(self, data: mjx.Data, action) -> tuple[jax.Array, dict]:
+        forward_velocity = mjx_env.get_sensor_data(self._mj_model, data, "global_linear_velocity")[0]
+        velocity_reward  = forward_velocity * self._velocity_reward_weight
+        lane_offset      = data.site_xpos[self._agent_site_id, 1]
+        ctrl_cost        = self._ctrl_cost_weight * jp.sum(jp.square(action))
+        alive_reward     = self._healthy_reward_weight
+        lane_cost        = self._lane_cost_weight * (lane_offset / 0.5) ** 4
         total_reward     = (velocity_reward + ctrl_cost + alive_reward + lane_cost) * self.dt
-        rewards = {
-            "velocity_reward" : velocity_reward * self.dt,
-            "alive_reward"    : alive_reward * self.dt,
-            "ctrl_cost"       : ctrl_cost * self.dt,
-            "lane_cost"       : lane_cost * self.dt,
+
+        metrics = {
+            "rewards": {
+                "velocity_reward" : velocity_reward * self.dt,
+                "alive_reward"    : alive_reward * self.dt,
+                "ctrl_cost"       : ctrl_cost * self.dt,
+                "lane_cost"       : lane_cost * self.dt
+            },
+            "task_metrics": {
+                "forward_velocity": forward_velocity,
+            }
         }
-        return total_reward, rewards
+        return total_reward, metrics
 
     def _calculate_obs(self, data: mjx.Data) -> dict[str, jp.ndarray]:
         local_linear_vel  = mjx_env.get_sensor_data(self._mj_model, data, "local_linear_velocity")
         base_angular_vel  = mjx_env.get_sensor_data(self._mj_model, data, "local_angular_velocity")
         projected_gravity = -mjx_env.get_sensor_data(self._mj_model, data, "world_up_local")
-        joint_positions   = data.qpos[self._agent_qpos_ids[7:]]
-        joint_velocities  = data.qvel[self._agent_qvel_ids[6:]]
-        lane_offset       = data.site_xpos[self._agent_site_index, 1]
+        joint_positions   = data.qpos[self._humanoid_joint_position_ids]
+        joint_velocities  = data.qvel[self._humanoid_joint_velocity_ids]
+        lane_offset       = data.site_xpos[self._humanoid_site_id, 1]
         lane_position     = jp.clip(lane_offset, -0.5, 0.5) # Lanes are 1m wide
+
+        height          = data.site_xpos[self._humanoid_site_id, 2]
+        foot_contacts   = jp.concatenate([
+            mjx_env.get_sensor_data(self._mj_model, data, "humanoid_left_foot_track_contact"),
+            mjx_env.get_sensor_data(self._mj_model, data, "humanoid_right_foot_track_contact"),
+        ]) > 0
 
         actor_obs = jp.concatenate([
             local_linear_vel,          # 3
@@ -161,12 +150,6 @@ class SprintHumanoid(mjx_env.MjxEnv):
             joint_velocities,          # 21
             jp.array([lane_position]), # 1
         ])
-
-        height          = data.qpos[self._agent_qpos_ids[2]]
-        foot_contacts   = jp.concatenate([
-            mjx_env.get_sensor_data(self._mj_model, data, "humanoid_left_foot_track_contact"),
-            mjx_env.get_sensor_data(self._mj_model, data, "humanoid_right_foot_track_contact"),
-        ]) > 0
 
         critic_obs = jp.concatenate([
             actor_obs,          # 52
