@@ -4,7 +4,7 @@ from typing import Callable, Sequence
 class ActorNetwork(nn.Module):
     h_dims: Sequence[int]
     n_actions: int
-    activation_fn: Callable = nn.relu
+    activation_fn: Callable = nn.elu
 
     @nn.compact
     def __call__(self, state):
@@ -18,7 +18,7 @@ class ActorNetwork(nn.Module):
 
 class CriticNetwork(nn.Module):
     h_dims: Sequence[int]
-    activation_fn: Callable = nn.relu
+    activation_fn: Callable = nn.elu
 
     @nn.compact
     def __call__(self, state):

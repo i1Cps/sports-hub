@@ -21,7 +21,7 @@ def gae(
     deltas = rewards +  discount * next_values * termination_mask  - values
     deltas *= truncation_mask
 
-    # This needs to be shape (512,) so it gets stacked to shape (512, 10) after lax.scan
+    # This needs to be shape (Batch size,) so it gets stacked to shape (Batch size, unroll length) after lax.scan
     advantages = jp.zeros(deltas.shape)
 
     # Reverse backwards through time to get set of advantages

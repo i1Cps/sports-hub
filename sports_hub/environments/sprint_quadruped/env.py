@@ -48,11 +48,8 @@ class SprintQuadruped(mjx_env.MjxEnv):
             if "quadruped" in joint_name and "root" not in joint_name:
                 quadruped_joint_names.append(joint_name)
 
-        print(quadruped_joint_names)
-
         self._quadruped_joint_position_ids = mjx_env.get_qpos_ids(self._mj_model, quadruped_joint_names)
         self._quadruped_joint_velocity_ids = mjx_env.get_qvel_ids(self._mj_model, quadruped_joint_names)
-        jax.debug.print("yooo {}",self._quadruped_joint_position_ids)
 
     # Resets the environment to an initial state.
     def reset(self, rng: jax.Array) -> mjx_env.State:
