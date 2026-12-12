@@ -74,14 +74,14 @@ class GapsHumanoid(mjx_env.MjxEnv):
 
     # Resets the environment to an initial state.
     def reset(self, rng: jax.Array) -> mjx_env.State:
-        rng, rng1, rng2 = jax.random.split(rng, 3)
+        rng, rng1, rng2, rng3 = jax.random.split(rng, 4)
 
         # Create initial joint position and velocities with added noise
         low, hi    = -self._reset_noise_scale, self._reset_noise_scale
         qpos       = self._mj_model.qpos0 + jax.random.uniform(rng1, (self._mj_model.nq,), minval=low, maxval=hi)
-        humanoid_y = jax.random.uniform(rng1, (), minval=-3,maxval=3)
-        qpos    = qpos.at[self._humanoid_root_qpos_id + 1].set(humanoid_y)
-        qvel    = jax.random.uniform(rng2, (self._mj_model.nv,), minval=low, maxval=hi)
+        humanoid_y = jax.random.uniform(rng2, (), minval=-3,maxval=3)
+        qpos       = qpos.at[self._humanoid_root_qpos_id + 1].set(humanoid_y)
+        qvel       = jax.random.uniform(rng3, (self._mj_model.nv,), minval=low, maxval=hi)
 
         data = mjx_env.make_data(
             self.mj_model,
