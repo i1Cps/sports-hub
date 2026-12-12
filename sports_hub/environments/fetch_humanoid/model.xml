@@ -1,0 +1,269 @@
+<mujoco model="humanoid fetch">
+  <option iterations="20" ls_iterations="40" solver="Newton" integrator="implicitfast">
+    <flag eulerdamp="disable"/>
+  </option>
+
+  <statistic center="0 0 0.1" extent="10.0" meansize="0.04"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba force="1 0 0 1" haze="0.15 0.25 0.35 1" fog="0.75 0.75 0.75 1"/>
+    <global azimuth="135" elevation="-25" offwidth="1920" offheight="1080"/>
+    <map force="0.005"/>
+    <scale forcewidth="0.25" contactwidth="0.4" contactheight="0.15" framelength="5.0" framewidth="0.3"/>
+    <quality shadowsize="8192"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.71 0.71 0.71" rgb2="0.71 0.71 0.71" width="800" height="800"/>
+    <texture name="grey_squares" builtin="checker" height="800" width="800" rgb1="0.71 0.71 0.71" rgb2="0.71 0.71 0.71" type="2d" mark="edge" markrgb="1 1 1"/>
+    <texture name="football" builtin="checker" mark="cross" width="151" height="151" rgb1="0.1 0.1 0.1" rgb2="0.9 0.9 0.9" markrgb="1 1 1"/>
+
+    <texture name="body" type="cube" builtin="flat" mark="cross" width="128" height="128" rgb1="0.04 0.47 0.51" rgb2="0.04 0.47 0.51" markrgb="0.30 0.75 0.77" />
+    <material name="body" texture="body" texuniform="true" rgba="1 1 1 1" />
+    <material name="floor" reflectance="0.2" texrepeat="1 1" texuniform="true" texture="grey_squares"/>
+    <material name="ball" texture="football" />
+    <material name="wall" rgba="0.2 0.2 0.2 .1"/>
+  </asset>
+
+  <default>
+    <motor ctrlrange="-1 1" ctrllimited="true" />
+    <default class="body">
+      <!-- geoms -->
+      <geom type="capsule" condim="1" friction=".7" solimp=".9 .99 .003" solref=".015 1" material="body" group="1" />
+      <default class="thigh">
+        <geom size=".06" />
+      </default>
+      <default class="shin">
+        <geom fromto="0 0 0 0 0 -.3" size=".049" />
+      </default>
+      <default class="foot">
+        <geom size=".027" />
+        <default class="foot1">
+          <geom fromto="-.07 -.01 0 .14 -.03 0" />
+        </default>
+        <default class="foot2">
+          <geom fromto="-.07 .01 0 .14  .03 0" />
+        </default>
+      </default>
+      <default class="arm_upper">
+        <geom size=".04" />
+      </default>
+      <default class="arm_lower">
+        <geom size=".031" />
+      </default>
+      <default class="hand">
+        <geom type="sphere" size=".04" />
+      </default>
+      <!-- joints -->
+      <joint type="hinge" damping=".2" stiffness="1" armature=".01" limited="true" solimplimit="0 .99 .01" />
+      <default class="joint_big">
+        <joint damping="5" stiffness="10" />
+        <default class="hip_x">
+          <joint range="-30 10" />
+        </default>
+        <default class="hip_z">
+          <joint range="-60 35" />
+        </default>
+        <default class="hip_y">
+          <joint axis="0 1 0" range="-150 20" />
+        </default>
+        <default class="joint_big_stiff">
+          <joint stiffness="20" />
+        </default>
+      </default>
+      <default class="knee">
+        <joint pos="0 0 .02" axis="0 -1 0" range="-160 2" />
+      </default>
+      <default class="ankle">
+        <joint range="-50 50" />
+        <default class="ankle_y">
+          <joint pos="0 0 .08" axis="0 1 0" stiffness="6" />
+        </default>
+        <default class="ankle_x">
+          <joint pos="0 0 .04" stiffness="3" />
+        </default>
+      </default>
+      <default class="shoulder">
+        <joint range="-85 60" />
+      </default>
+      <default class="elbow">
+        <joint range="-100 50" stiffness="0" />
+      </default>
+    </default>
+    <default class="wall">
+      <geom type="plane" material="wall"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <!-- Arena walls + floor -->
+    <geom name="floor" pos="0 0 0" size="50 50 0.110" friction="1 0.1 0.1" type="plane" material="floor"/>
+
+    <geom name="wall_px" class="wall" pos="-15.7 0 0.7" zaxis="1 0 1" size="2 17 0.5"/>
+    <geom name="wall_py" class="wall" pos="0 -15.7 0.7" zaxis="0 1 1" size="17 2 0.5"/>
+    <geom name="wall_nx" class="wall" pos="15.7 0 0.7" zaxis="-1 0 1" size="2 17 0.5"/>
+    <geom name="wall_ny" class="wall" pos="0 15.7 0.7" zaxis="0 -1 1" size="17 2 0.5"/>
+
+    <!-- Target to get the ball too -->
+    <site name="target" type="cylinder" size="0.6 0.01" pos="0 0 0.02" rgba="0.3 0.6 0.3 0.61"/>
+    <site name="target_threshold" type="sphere" size="0.60" pos="0 0 0.00" rgba="0.3 0.6 0.3 0.29"/>
+
+    <!-- Humanoid -->
+    <body name="humanoid" pos="0 0 1.282" childclass="body">
+      <site name="imu" size="0.01" pos="0 0 0" />
+      <site name="humanoid" size="0.01" pos="-0 0 -0" />
+      <camera name="default" mode="trackcom" pos="3.659 -8.426 1.448" xyaxes="0.932 0.363 0.000 -0.075 0.193 0.978" />
+      <light pos="0 0 2" mode="trackcom" />
+      <freejoint name="humanoid_root" />
+      <geom name="humanoid_torso" fromto="0 -.07 0 0 .07 0" size=".07" />
+      <geom name="humanoid_waist_upper" fromto="-.01 -.06 -.12 -.01 .06 -.12" size=".06" />
+      <body name="humanoid_head" pos="0 0 .19">
+        <geom name="humanoid_head" type="sphere" size=".09" />
+        <camera name="egocentric" pos=".09 0 0" xyaxes="0 -1 0 .1 0 1" fovy="80" />
+      </body>
+      <body name="humanoid_waist_lower" pos="-.01 0 -.26">
+        <geom name="humanoid_waist_lower" fromto="0 -.06 0 0 .06 0" size=".06" />
+        <joint name="humanoid_abdomen_z" pos="0 0 .065" axis="0 0 1" range="-45 45" class="joint_big_stiff" />
+        <joint name="humanoid_abdomen_y" pos="0 0 .065" axis="0 1 0" range="-75 30" class="joint_big" />
+        <body name="humanoid_pelvis" pos="0 0 -.165">
+          <joint name="humanoid_abdomen_x" pos="0 0 .1" axis="1 0 0" range="-35 35" class="joint_big" />
+          <geom name="humanoid_butt" fromto="-.02 -.07 0 -.02 .07 0" size=".09" />
+          <body name="humanoid_thigh_right" pos="0 -.1 -.04">
+            <joint name="humanoid_hip_x_right" axis="1 0 0" class="hip_x" />
+            <joint name="humanoid_hip_z_right" axis="0 0 1" class="hip_z" />
+            <joint name="humanoid_hip_y_right" class="hip_y" />
+            <geom name="humanoid_thigh_right" fromto="0 0 0 0 .01 -.34" class="thigh" />
+            <body name="humanoid_shin_right" pos="0 .01 -.4">
+              <joint name="humanoid_knee_right" class="knee" />
+              <geom name="humanoid_shin_right" class="shin" />
+              <body name="humanoid_foot_right" pos="0 0 -.39">
+                <joint name="humanoid_ankle_y_right" class="ankle_y" />
+                <joint name="humanoid_ankle_x_right" class="ankle_x" axis="1 0 .5" />
+                <geom name="humanoid_foot1_right" class="foot1" />
+                <geom name="humanoid_foot2_right" class="foot2" />
+                <site name="humanoid_right_foot" pos="0 0 0" size="0.01" />
+              </body>
+            </body>
+          </body>
+          <body name="humanoid_thigh_left" pos="0 .1 -.04">
+            <joint name="humanoid_hip_x_left" axis="-1 0 0" class="hip_x" />
+            <joint name="humanoid_hip_z_left" axis="0 0 -1" class="hip_z" />
+            <joint name="humanoid_hip_y_left" class="hip_y" />
+            <geom name="humanoid_thigh_left" fromto="0 0 0 0 -.01 -.34" class="thigh" />
+            <body name="humanoid_shin_left" pos="0 -.01 -.4">
+              <joint name="humanoid_knee_left" class="knee" />
+              <geom name="humanoid_shin_left" fromto="0 0 0 0 0 -.3" class="shin" />
+              <body name="humanoid_foot_left" pos="0 0 -.39">
+                <joint name="humanoid_ankle_y_left" class="ankle_y" />
+                <joint name="humanoid_ankle_x_left" class="ankle_x" axis="-1 0 -.5" />
+                <geom name="humanoid_foot1_left" class="foot1" />
+                <geom name="humanoid_foot2_left" class="foot2" />
+                <site name="humanoid_left_foot" pos="0 0 0" size="0.01" />
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+      <body name="humanoid_upper_arm_right" pos="0 -.17 .06">
+        <joint name="humanoid_shoulder1_right" axis="2 1 1" class="shoulder" />
+        <joint name="humanoid_shoulder2_right" axis="0 -1 1" class="shoulder" />
+        <geom name="humanoid_upper_arm_right" fromto="0 0 0 .16 -.16 -.16" class="arm_upper" />
+        <body name="humanoid_lower_arm_right" pos=".18 -.18 -.18">
+          <joint name="humanoid_elbow_right" axis="0 -1 1" class="elbow" />
+          <geom name="humanoid_lower_arm_right" fromto=".01 .01 .01 .17 .17 .17" class="arm_lower" />
+          <body name="humanoid_hand_right" pos=".18 .18 .18">
+            <geom name="humanoid_hand_right" zaxis="1 1 1" class="hand" />
+          </body>
+        </body>
+      </body>
+      <body name="humanoid_upper_arm_left" pos="0 .17 .06">
+        <joint name="humanoid_shoulder1_left" axis="-2 1 -1" class="shoulder" />
+        <joint name="humanoid_shoulder2_left" axis="0 -1 -1" class="shoulder" />
+        <geom name="humanoid_upper_arm_left" fromto="0 0 0 .16 .16 -.16" class="arm_upper" />
+        <body name="humanoid_lower_arm_left" pos=".18 .18 -.18">
+          <joint name="humanoid_elbow_left" axis="0 -1 -1" class="elbow" />
+          <geom name="humanoid_lower_arm_left" fromto=".01 -.01 .01 .17 -.17 .17" class="arm_lower" />
+          <body name="humanoid_hand_left" pos=".18 -.18 .18">
+            <geom name="humanoid_hand_left" zaxis="1 -1 1" class="hand" />
+          </body>
+        </body>
+      </body>
+    </body>
+
+    <!-- Ball -->
+    <body name="ball" pos="1 0 0.150">
+      <freejoint name="ball_root"/>
+      <geom name="ball" priority="1" condim="6" size=".15" mass="0.40" solref="-5000 -30" friction="0.7 0.005 0.005" material="ball" />
+      <site name="ball" size="0.01" pos="0 0 0.05"/>
+      <site name="ball_center" size="0.01" rgba="0 0 0 0"/>
+      <light pos="0 0 2" mode="trackcom"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude body1="humanoid_waist_lower" body2="humanoid_thigh_right" />
+    <exclude body1="humanoid_waist_lower" body2="humanoid_thigh_left" />
+  </contact>
+
+  <tendon>
+    <fixed name="hamstring_right" limited="true" range="-0.3 2">
+      <joint joint="humanoid_hip_y_right" coef=".5" />
+      <joint joint="humanoid_knee_right" coef="-.5" />
+    </fixed>
+    <fixed name="hamstring_left" limited="true" range="-0.3 2">
+      <joint joint="humanoid_hip_y_left" coef=".5" />
+      <joint joint="humanoid_knee_left" coef="-.5" />
+    </fixed>
+  </tendon>
+
+  <actuator>
+    <motor name="abdomen_z" gear="40" joint="humanoid_abdomen_z" />
+    <motor name="abdomen_y" gear="40" joint="humanoid_abdomen_y" />
+    <motor name="abdomen_x" gear="40" joint="humanoid_abdomen_x" />
+    <motor name="hip_x_right" gear="40" joint="humanoid_hip_x_right" />
+    <motor name="hip_z_right" gear="40" joint="humanoid_hip_z_right" />
+    <motor name="hip_y_right" gear="120" joint="humanoid_hip_y_right" />
+    <motor name="knee_right" gear="80" joint="humanoid_knee_right" />
+    <motor name="ankle_y_right" gear="20" joint="humanoid_ankle_y_right" />
+    <motor name="ankle_x_right" gear="20" joint="humanoid_ankle_x_right" />
+    <motor name="hip_x_left" gear="40" joint="humanoid_hip_x_left" />
+    <motor name="hip_z_left" gear="40" joint="humanoid_hip_z_left" />
+    <motor name="hip_y_left" gear="120" joint="humanoid_hip_y_left" />
+    <motor name="knee_left" gear="80" joint="humanoid_knee_left" />
+    <motor name="ankle_y_left" gear="20" joint="humanoid_ankle_y_left" />
+    <motor name="ankle_x_left" gear="20" joint="humanoid_ankle_x_left" />
+    <motor name="shoulder1_right" gear="20" joint="humanoid_shoulder1_right" />
+    <motor name="shoulder2_right" gear="20" joint="humanoid_shoulder2_right" />
+    <motor name="elbow_right" gear="40" joint="humanoid_elbow_right" />
+    <motor name="shoulder1_left" gear="20" joint="humanoid_shoulder1_left" />
+    <motor name="shoulder2_left" gear="20" joint="humanoid_shoulder2_left" />
+    <motor name="elbow_left" gear="40" joint="humanoid_elbow_left" />
+  </actuator>
+
+  <sensor>
+    <framelinvel name="global_linear_velocity" objtype="site" objname="imu"/>
+    <velocimeter name="local_linear_velocity" site="imu"/>
+    <gyro name="local_angular_velocity" site="imu" />
+    <framezaxis name="world_up_local" objtype="xbody" objname="world" reftype="site" refname="imu" />
+    <framelinvel name="ball_global_linear_velocity" objtype="site" objname="ball_center"/>
+    <velocimeter name="ball_local_linear_velocity" site="ball_center"/>
+    <framelinvel name="ball_relative_linear_velocity" objtype="site" objname="ball_center" reftype="site" refname="imu"/>
+    <frameangvel name="ball_relative_angular_velocity" objtype="site" objname="ball_center" reftype="site" refname="imu"/>
+    <framepos name="ball_relative_position" objtype="site" objname="ball" reftype="site" refname="imu"/>
+    <framepos name="target_relative_position" objtype="site" objname="target" reftype="site" refname="imu"/>
+    <contact name="humanoid_left_leg_ball_contact" subtree1="humanoid_thigh_left" geom2="ball" data="found" reduce="none" num="1"/>
+    <contact name="humanoid_right_leg_ball_contact" subtree1="humanoid_thigh_right" geom2="ball" data="found" reduce="none" num="1"/>
+  </sensor>
+
+  <keyframe>
+    <key name="home"
+         qpos="0 0 1.282
+               1 0 0 0
+               0 0 0
+               0 0 0 0 0 0
+               0 0 0 0 0 0
+               0 0 0 0 0 0
+               2 0 0.5 1 0 0 0"/>
+  </keyframe>
+</mujoco>
