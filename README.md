@@ -16,25 +16,42 @@
 
 ![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
 
-
  <h1 align="center">🛑 Restructuring 🛑</h1>
 
 - now using custom PPO algorithm
 - new agent models
-- more coming ASAP
 
 For now train:
+
 ```
 uv run -m sports_hub.train --env sprint_humanoid
 uv run -m sports_hub.train --env sprint_quadruped
+
+uv run -m sports_hub.train --env fetch_humanoid
+uv run -m sports_hub.train --env fetch_quadruped
+
+uv run -m sports_hub.train --env longjump_humanoid
+uv run -m sports_hub.train --env longjump_quadruped
+
+uv run -m sports_hub.train --env gaps_humanoid
+uv run -m sports_hub.train --env hurdles_quadruped
 ```
 
 And inference:
+
 ```
 uv run -m sports_hub.play --env sprint_humanoid
 uv run -m sports_hub.play --env sprint_quadruped
-```
 
+uv run -m sports_hub.play --env fetch_humanoid
+uv run -m sports_hub.play --env fetch_quadruped
+
+uv run -m sports_hub.play --env longjump_humanoid
+uv run -m sports_hub.play --env longjump_quadruped
+
+uv run -m sports_hub.play --env gaps_humanoid
+uv run -m sports_hub.play --env hurdles_quadruped
+```
 
 ![-----------------------------------------------------](https://raw.githubusercontent.com/andreasbm/readme/master/assets/lines/aqua.png)
 
